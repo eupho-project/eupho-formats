@@ -14,3 +14,7 @@ uv run --no-project --with jsonschema==4.25.1 python -B -m unittest discover -s 
 ```
 
 [参与标准制定](docs/CONTRIBUTING.md) · [文档站](https://eupho-project.github.io/docs/) · [DSH 采集插件](https://github.com/eupho-project/dsh-eupho-collector) · [Eupho 处理器](https://github.com/eupho-project/eupho-ai-conversation)
+
+## 许可证
+
+本项目采用 [Apache License 2.0](LICENSE)。第三方依赖适用各自的许可。
