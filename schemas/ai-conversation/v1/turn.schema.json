@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI Conversation Format — Turn v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "platform", "conversation", "turn", "messages", "assets"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "platform": {"type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"},
+    "conversation": {
+      "type": "object", "additionalProperties": false, "required": ["id"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "title": {"$ref": "#/$defs/label"},
+        "project": {"$ref": "#/$defs/name"}, "forked_from": {"$ref": "#/$defs/id"}
+      }
+    },
+    "turn": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "interaction_type", "status", "started_at", "ended_at"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "interaction_type": {"enum": ["interactive", "goal", "scheduled", "automation", "subagent"]},
+        "status": {"enum": ["completed", "interrupted", "failed"]},
+        "started_at": {"$ref": "#/$defs/time"}, "ended_at": {"$ref": "#/$defs/time"}
+      }
+    },
+    "messages": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/message"}},
+    "assets": {"type": "array", "items": {"$ref": "#/$defs/asset"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 256, "pattern": "\\S", "not": {"pattern": "[\\x00-\\x1f\\x7f]"}},
+    "label": {"type": "string", "minLength": 1, "maxLength": 1024},
+    "name": {"type": "string", "minLength": 1, "maxLength": 255, "pattern": "\\S", "not": {"anyOf": [{"enum": [".", ".."]}, {"pattern": "[/\\\\:\\x00-\\x1f\\x7f]"}]}},
+    "time": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$", "format": "date-time"},
+    "message": {
+      "type": "object", "additionalProperties": false, "required": ["id", "role", "created_at", "parts"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "role": {"enum": ["user", "assistant"]},
+        "created_at": {"$ref": "#/$defs/time"}, "parent_id": {"$ref": "#/$defs/id"},
+        "replaces_id": {"$ref": "#/$defs/id"}, "interrupted": {"type": "boolean"},
+        "model": {"type": "object", "additionalProperties": false, "required": ["name"],
+          "properties": {"name": {"$ref": "#/$defs/label"}, "provider": {"$ref": "#/$defs/label"}}},
+        "parts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/part"}}
+      }
+    },
+    "part": {"oneOf": [
+      {"type": "object", "additionalProperties": false, "required": ["type", "text"],
+        "properties": {"type": {"const": "text"}, "text": {"type": "string", "minLength": 1}}},
+      {"type": "object", "additionalProperties": false, "required": ["type", "data"],
+        "properties": {"type": {"const": "data"}, "data": {"type": "object"}}},
+      {"type": "object", "additionalProperties": false, "required": ["type", "asset_id"],
+        "properties": {"type": {"enum": ["image", "audio", "video", "file"]}, "asset_id": {"$ref": "#/$defs/id"}}}
+    ]},
+    "asset": {
+      "type": "object", "additionalProperties": false, "required": ["id", "origin", "quality", "location"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "origin": {"enum": ["user", "assistant"]},
+        "quality": {"enum": ["original", "normalized", "preview", "unknown"]},
+        "name": {"$ref": "#/$defs/name"},
+        "media_type": {"type": "string", "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$"},
+        "size_bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64},
+        "location": {"oneOf": [
+          {"type": "object", "additionalProperties": false, "required": ["type", "raw_data_id"],
+            "properties": {"type": {"const": "eupho_raw_data"}, "raw_data_id": {"type": "string", "maxLength": 36, "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"}}},
+          {"type": "object", "additionalProperties": false, "required": ["type", "path"],
+            "properties": {"type": {"const": "relative_path"}, "path": {"type": "string", "pattern": "^assets/[a-f0-9]{64}$", "maxLength": 71}}},
+          {"type": "object", "additionalProperties": false, "required": ["type", "reason"],
+            "properties": {"type": {"const": "unavailable"}, "reason": {"enum": ["source_missing", "excluded_by_policy", "too_large", "unsupported"]}}}
+        ]}
+      },
+      "if": {"properties": {"location": {"properties": {"type": {"const": "unavailable"}}}}},
+      "else": {"required": ["media_type", "size_bytes", "sha256"]}
+    }
+  }
+}
